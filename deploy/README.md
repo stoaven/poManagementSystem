@@ -147,13 +147,32 @@ cd /srv/poManagementSystem/frontend && npm ci && npm run build
 # 2. 在 backend/.env 里加一行
 echo 'FRONTEND_DIST=/srv/poManagementSystem/frontend/dist' >> /srv/poManagementSystem/backend/.env
 
-# 3. 重启后端即可，nginx 与 WEB_ROOT 都不需要
-sudo systemctl restart poManagementSystem
+# 3. 安装 systemd 单元并设为**开机自启**（已装过就跳过 cp，只补 enable）
+sudo cp deploy/poManagementSystem.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now poManagementSystem
+systemctl is-enabled poManagementSystem   # 应输出 enabled
 ```
 
- systemd 单元不用改——`EnvironmentFile` 已经加载 `backend/.env`。
+`enable` = 开机自启，`--now` = 顺带立即启动。`EnvironmentFile` 已经加载
+`backend/.env`（含 `FRONTEND_DIST`），所以这**一个服务就是前后端全部**——
+它起来了，页面和接口就都在了。
+
 适合不想在服务器上装 nginx 的场合；内部几十人规模完全够用。
 以后要上 nginx，把 `FRONTEND_DIST` 删掉重启，再按裸机路线配置即可。
+
+**安全提示**：systemd 单元默认监听 `0.0.0.0:8000`（单进程模式下浏览器要
+直接访问它）。请在云安全组/防火墙里只放行 8000（或你改的端口）给内网网段，
+不要对公网全开；走 nginx 反代的机器把单元里的 host 改回 `127.0.0.1`。
+
+日常管理命令：
+
+```bash
+systemctl status poManagementSystem      # 看状态（是否 enabled / running）
+journalctl -u poManagementSystem -f      # 跟日志
+sudo systemctl restart poManagementSystem   # 重启
+sudo systemctl disable poManagementSystem   # 取消开机自启
+```
 
 验证（单进程端口上应全部通过）：
 

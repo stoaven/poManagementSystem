@@ -19,8 +19,10 @@ EnvironmentFile=-/srv/poManagementSystem/backend/.env
 # 代码目录由 root 拥有，应用不必写 .pyc
 Environment=PYTHONDONTWRITEBYTECODE=1
 
-# 只监听回环地址：对外由 nginx 反代
-ExecStart=/srv/poManagementSystem/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 2
+# 监听所有网卡：单进程部署时（FRONTEND_DIST 已设、没有 nginx）浏览器直接
+# 访问 http://<服务器IP>:8000/。走 nginx 反代的机器建议改回 127.0.0.1，
+# 并用防火墙/云安全组把 8000 端口挡在外网之外。
+ExecStart=/srv/poManagementSystem/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
 
 Restart=always
 RestartSec=3
