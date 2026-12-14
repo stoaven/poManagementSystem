@@ -43,11 +43,11 @@ cd ../frontend && npm ci && npm run build
 
 # 5. 安装 systemd 单元并设为开机自启
 cd ..
-cp deploy/po-backend.service /etc/systemd/system/
+cp deploy/po-management.service /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now po-backend
-systemctl is-enabled po-backend    # → enabled
-systemctl is-active  po-backend    # → active
+systemctl enable --now po-management
+systemctl is-enabled po-management    # → enabled
+systemctl is-active  po-management    # → active
 
 # 6. 阿里云侧：域名解析到服务器 + 443 证书终止 + 转发到 127.0.0.1:8000
 #    （在云控制台配置；转发目标也可以是公网 IP:8000，但那要求单元监听 0.0.0.0）
@@ -66,7 +66,7 @@ sudo /root/po-management/deploy/deploy.sh
 ```
 
 脚本依次做：拉代码 → 装依赖 → `alembic upgrade head` → `npm run build` →
-重启 `po-backend` → 探活 `/health`。
+重启 `po-management` → 探活 `/health`。
 
 ```bash
 deploy/deploy.sh --ref v0.6.0     # 部署指定 tag（回滚到旧版本也用它）
@@ -80,21 +80,21 @@ deploy/deploy.sh --dry-run        # 只打印步骤不执行
 cd /root/po-management && git pull
 cd backend && .venv/bin/alembic upgrade head      # 有迁移时
 cd ../frontend && npm run build                    # 前端有改动时
-sudo systemctl restart po-backend
+sudo systemctl restart po-management
 ```
 
 ## 三、日常管理与排错
 
 ```bash
-systemctl status po-backend            # 状态（enabled / active）
-journalctl -u po-backend -f            # 跟日志
-sudo systemctl disable po-backend      # 取消开机自启
+systemctl status po-management            # 状态（enabled / active）
+journalctl -u po-management -f            # 跟日志
+sudo systemctl disable po-management      # 取消开机自启
 ```
 
 | 症状 | 原因与处理 |
 |---|---|
 | `/` 返回 `{"detail":"Not Found"}`，接口正常 | `FRONTEND_DIST` 没生效——检查拼写、是否重启过 |
-| 服务起不来 | `journalctl -u po-backend -n 30`：常见是 `.env` 缺项或 `FRONTEND_DIST` 路径不存在 |
+| 服务起不来 | `journalctl -u po-management -n 30`：常见是 `.env` 缺项或 `FRONTEND_DIST` 路径不存在 |
 | 页面正常、接口 500 | 数据库迁移没跑到位：`cd backend && .venv/bin/alembic current`，不是最新就 `upgrade head` |
 | 服务器上 curl 通、外网打不开 | 阿里云侧转发/安全组没配好 443→8000 |
 
@@ -111,7 +111,7 @@ curl -s http://127.0.0.1:8000/health          # {"ok":true}
 | 文件 | 用途 |
 |---|---|
 | `deploy/deploy.sh` | 一键发版脚本（拉代码 → 迁移 → 构建 → 重启 → 探活） |
-| `deploy/po-backend.service` | systemd 单元（开机自启、崩溃自动拉起） |
+| `deploy/po-management.service` | systemd 单元（开机自启、崩溃自动拉起） |
 
 原理见根 [README.md](../README.md) 的「部署」一节：`FRONTEND_DIST` 指向
 `frontend/dist` 后，`app/main.py` 把它挂载为静态目录，API 路由优先匹配。

@@ -91,8 +91,8 @@ npm run dev
 ```bash
 # 首次：配好 backend/.env（DATABASE_URL / JWT_SECRET / FRONTEND_DIST）
 #       → alembic upgrade head → frontend 里 npm run build
-#       → cp deploy/po-backend.service /etc/systemd/system/
-#       → systemctl daemon-reload && systemctl enable --now po-backend
+#       → cp deploy/po-management.service /etc/systemd/system/
+#       → systemctl daemon-reload && systemctl enable --now po-management
 
 # 日常发版（拉代码 → 迁移 → 构建 → 重启 → 探活）
 sudo /root/po-management/deploy/deploy.sh

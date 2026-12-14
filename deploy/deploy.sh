@@ -10,11 +10,11 @@
 #   deploy/deploy.sh --dry-run            # 只打印要做什么，不真的执行
 #
 # 路径与服务名可用环境变量覆盖：
-#   APP_DIR=/root/po-management SERVICE=po-backend deploy/deploy.sh
+#   APP_DIR=/root/po-management SERVICE=po-management deploy/deploy.sh
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/root/po-management}"
-SERVICE="${SERVICE:-po-backend}"
+SERVICE="${SERVICE:-po-management}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8000/health}"
 GIT_REF=""
 SKIP_BUILD=0

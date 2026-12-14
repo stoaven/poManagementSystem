@@ -52,7 +52,7 @@ poManagementSystem/
 │   │   ├── App.vue / main.ts / styles.css
 │   ├── package.json / vite.config.ts / vitest.config.ts / tsconfig.json / index.html
 │
-├── deploy/                      # deploy.sh / po-backend.service / README.md（单进程部署）
+├── deploy/                      # deploy.sh / po-management.service / README.md（单进程部署）
 ├── openspec/
 │   ├── config.yaml              # schema: spec-driven
 │   ├── changes/<name>/          # proposal.md / design.md / tasks.md / specs/<capability>/spec.md
@@ -108,7 +108,7 @@ CI（`.github/workflows/`）会重新生成这两个文件并 `git diff --exit-c
 
 ### 部署
 
-只有**单进程**一种形态：`.env` 设 `FRONTEND_DIST` 指向 `frontend/dist`，uvicorn 同时服务页面与接口，systemd 单元 `po-backend` 开机自启，HTTPS 在阿里云侧终止并转发 `127.0.0.1:8000`。发版跑 `sudo deploy/deploy.sh`。铁律是**先迁移数据库、再重启后端**。细节见 [`deploy/README.md`](deploy/README.md)。
+只有**单进程**一种形态：`.env` 设 `FRONTEND_DIST` 指向 `frontend/dist`，uvicorn 同时服务页面与接口，systemd 单元 `po-management` 开机自启，HTTPS 在阿里云侧终止并转发 `127.0.0.1:8000`。发版跑 `sudo deploy/deploy.sh`。铁律是**先迁移数据库、再重启后端**。细节见 [`deploy/README.md`](deploy/README.md)。
 
 ## 架构
 
