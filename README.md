@@ -75,15 +75,21 @@ npm run dev
 
 ## 部署
 
-部署手册在 [`deploy/README.md`](deploy/README.md)，两条路线：
+部署手册在 [`deploy/README.md`](deploy/README.md)。所有路线都遵循
+「**先应用数据库迁移，再重启后端**」。
 
-- **裸机**：nginx 托管前端构建产物 + systemd 跑 uvicorn，发版跑
-  `sudo deploy/deploy.sh`（拉代码 → 迁移 → 构建 → 重启 → 探活）。
-- **Docker**：`docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --build`。
+后端由 systemd 或容器跑 uvicorn；**前端是纯静态 SPA**——
+`npm ci && npm run build` 产出 `frontend/dist/`，之后任选一种托管方式：
 
-两条路线都遵循「**先应用数据库迁移，再重启后端**」——新代码依赖
-`charge_info` 的新列。另有最轻的**单进程路线**：把 `FRONTEND_DIST`
-指向前端构建产物后，一个 uvicorn 同时服务页面与接口，不需要 nginx。
+| 前端托管方式 | 做法 | 适合 |
+|---|---|---|
+| **nginx 托管**（裸机路线） | `deploy.sh` 把 `dist/` 发布到 `WEB_ROOT`，nginx 托管静态文件并把 `/api/` 反代到 uvicorn；发版一条命令：`sudo deploy/deploy.sh` | 机器上已有 nginx |
+| **Docker** | frontend 容器内置 nginx 托管 `dist/` 并反代 backend：`docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --build` | 不想在机器上装 nginx / Node |
+| **单进程（uvicorn 兼职托管）** | `backend/.env` 设 `FRONTEND_DIST=<dist 绝对路径>` 后重启后端，一个 uvicorn 同时服务页面（`/`）与接口（`/api/v1/*`）；不需要 nginx，也没有发布/拷贝步骤 | 最轻的方案，内部规模完全够用 |
+
+单进程路线的注意点：每次发版要重新 `npm run build`（uvicorn 服务的就是
+源码目录里的 `dist/`，不需要再往别处拷贝）；想换回 nginx，删掉
+`FRONTEND_DIST` 重启即可。细节与验证命令见 `deploy/README.md` 第四节。
 
 ## 常用命令
 
