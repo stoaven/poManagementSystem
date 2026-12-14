@@ -10,6 +10,8 @@
 两条路线都遵循同一个顺序：**先应用数据库迁移，再重启后端**——新代码会读写
 `charge_info` 的新列，列不存在的话新增费用信息会直接报错。
 
+还有第三种最轻的**单进程路线**（不需要 nginx，见文末）。
+
 ---
 
 ## 一、裸机路线
@@ -132,7 +134,37 @@ docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml log
 
 ---
 
-## 四、部署后自检
+## 四、单进程路线（不要 nginx）
+
+后端可以把前端构建产物一并托管：`FRONTEND_DIST` 指向 `frontend/dist` 后，
+一个 uvicorn 进程同时服务页面（`/` → `index.html`）与接口（`/api/v1/*`，
+路由优先于静态挂载）。前端是 hash 路由，不需要 history 回退。
+
+```bash
+# 1. 构建前端（之后每次发版都要重新构建）
+cd /srv/poManagementSystem/frontend && npm ci && npm run build
+
+# 2. 在 backend/.env 里加一行
+echo 'FRONTEND_DIST=/srv/poManagementSystem/frontend/dist' >> /srv/poManagementSystem/backend/.env
+
+# 3. 重启后端即可，nginx 与 WEB_ROOT 都不需要
+sudo systemctl restart poManagementSystem
+```
+
+ systemd 单元不用改——`EnvironmentFile` 已经加载 `backend/.env`。
+适合不想在服务器上装 nginx 的场合；内部几十人规模完全够用。
+以后要上 nginx，把 `FRONTEND_DIST` 删掉重启，再按裸机路线配置即可。
+
+验证（单进程端口上应全部通过）：
+
+```bash
+curl -s http://127.0.0.1:8000/ | head -3        # 返回 index.html
+curl -s http://127.0.0.1:8000/health            # {"ok":true}
+curl -s -X POST http://127.0.0.1:8000/api/v1/auth/login \
+  -H 'Content-Type: application/json' -d '{"phone":"<手机号>"}'   # 登录成功
+```
+
+## 五、部署后自检
 
 ```bash
 # 1. 后端活着
@@ -149,7 +181,7 @@ mysql -u <user> -p -e "SHOW COLUMNS FROM shipment_mgmt.charge_info" | tail -5
 #    - 导出 Excel：表头是不是那十四个英文名
 ```
 
-## 五、文件说明
+## 六、文件说明
 
 | 文件 | 用途 |
 |---|---|

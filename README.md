@@ -82,7 +82,8 @@ npm run dev
 - **Docker**：`docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --build`。
 
 两条路线都遵循「**先应用数据库迁移，再重启后端**」——新代码依赖
-`charge_info` 的新列。
+`charge_info` 的新列。另有最轻的**单进程路线**：把 `FRONTEND_DIST`
+指向前端构建产物后，一个 uvicorn 同时服务页面与接口，不需要 nginx。
 
 ## 常用命令
 
