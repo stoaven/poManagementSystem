@@ -22,7 +22,7 @@ poManagementSystem/
 │   └── tests/          pytest 测试
 ├── frontend/           Vue 3 + Element Plus 单页应用
 ├── prototype/          静态高保真原型（可直接打开 index.html 查看）
-├── deploy/             部署件：部署脚本、nginx 配置、systemd 单元、compose 文件
+├── deploy/             部署件：发版脚本、systemd 单元、部署手册（单进程模式）
 ├── docker-compose.yml  本地 MySQL 8
 ├── .github/workflows/  CI：pytest / vitest / 契约一致性
 └── openspec/           规格与变更文档
@@ -73,23 +73,34 @@ npm run dev
 
 开发期通过 Vite dev server 的 proxy 把 `/api` 转发到后端，无需额外配置跨域。
 
-## 部署
+## 部署（单进程）
 
-部署手册在 [`deploy/README.md`](deploy/README.md)。所有路线都遵循
-「**先应用数据库迁移，再重启后端**」。
+只有一种部署形态：**一个 uvicorn 进程服务一切**。前端 `npm run build`
+产出静态的 `frontend/dist/`，后端通过 `FRONTEND_DIST` 环境变量把它挂载为
+自己的静态目录（[`app/main.py`](backend/app/main.py) 末尾）——页面走 `/`，
+接口走 `/api/v1/*`（路由优先于静态挂载，互不干扰），由 systemd 守护并
+**开机自启**。HTTPS 在阿里云侧终止，转发到本机 `127.0.0.1:8000`：
 
-后端由 systemd 或容器跑 uvicorn；**前端是纯静态 SPA**——
-`npm ci && npm run build` 产出 `frontend/dist/`，之后任选一种托管方式：
+```
+浏览器 ──HTTPS 443──▶ 阿里云（证书终止，转发 8000）──▶ uvicorn（页面 + 接口）──▶ MySQL
+```
 
-| 前端托管方式 | 做法 | 适合 |
-|---|---|---|
-| **nginx 托管**（裸机路线） | `deploy.sh` 把 `dist/` 发布到 `WEB_ROOT`，nginx 托管静态文件并把 `/api/` 反代到 uvicorn；发版一条命令：`sudo deploy/deploy.sh` | 机器上已有 nginx |
-| **Docker** | frontend 容器内置 nginx 托管 `dist/` 并反代 backend：`docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --build` | 不想在机器上装 nginx / Node |
-| **单进程（uvicorn 兼职托管）** | `backend/.env` 设 `FRONTEND_DIST=<dist 绝对路径>` 后重启后端，一个 uvicorn 同时服务页面（`/`）与接口（`/api/v1/*`）；不需要 nginx，也没有发布/拷贝步骤 | 最轻的方案，内部规模完全够用 |
+**首次部署**与**日常发版**的完整步骤、排错表见
+[`deploy/README.md`](deploy/README.md)。速查：
 
-单进程路线的注意点：每次发版要重新 `npm run build`（uvicorn 服务的就是
-源码目录里的 `dist/`，不需要再往别处拷贝）；想换回 nginx，删掉
-`FRONTEND_DIST` 重启即可。细节与验证命令见 `deploy/README.md` 第四节。
+```bash
+# 首次：配好 backend/.env（DATABASE_URL / JWT_SECRET / FRONTEND_DIST）
+#       → alembic upgrade head → frontend 里 npm run build
+#       → cp deploy/po-backend.service /etc/systemd/system/
+#       → systemctl daemon-reload && systemctl enable --now po-backend
+
+# 日常发版（拉代码 → 迁移 → 构建 → 重启 → 探活）
+sudo /root/po-management/deploy/deploy.sh
+sudo /root/po-management/deploy/deploy.sh --ref v0.6.0   # 部署/回滚到指定 tag
+```
+
+铁律：**先迁移数据库，再重启后端**。`FRONTEND_DIST` 写错一个字母会静默
+不生效（页面 404、接口正常）——改完 `.env` 必须重启服务。
 
 ## 常用命令
 

@@ -35,7 +35,7 @@ poManagementSystem/
 │   ├── tests/                   # conftest.py + 9 个测试文件（e2e_main_flow / e2e_options /
 │   │                            #   e2e_permissions / export / option_import* / charge_info_estimated …）
 │   ├── openapi.json             # 契约生成物（CI 校验，不可手改）
-│   ├── Dockerfile / .dockerignore / .env.example
+│   ├── .env.example
 │   ├── pytest.ini / requirements.txt / requirements-dev.txt
 │
 ├── frontend/                    # Vue 3 + Element Plus + Pinia + vue-router(hash) + Vite
@@ -51,10 +51,8 @@ poManagementSystem/
 │   │   ├── __tests__/           # 8 个 vitest 文件（setup.ts 为全局 setup）
 │   │   ├── App.vue / main.ts / styles.css
 │   ├── package.json / vite.config.ts / vitest.config.ts / tsconfig.json / index.html
-│   ├── nginx.conf / Dockerfile / .dockerignore
 │
-├── deploy/                      # deploy.sh / nginx.conf / poManagementSystem.service /
-│                                #   docker-compose.prod.yml / .env.prod.example / README.md
+├── deploy/                      # deploy.sh / po-backend.service / README.md（单进程部署）
 ├── openspec/
 │   ├── config.yaml              # schema: spec-driven
 │   ├── changes/<name>/          # proposal.md / design.md / tasks.md / specs/<capability>/spec.md
@@ -110,7 +108,7 @@ CI（`.github/workflows/`）会重新生成这两个文件并 `git diff --exit-c
 
 ### 部署
 
-裸机 `sudo deploy/deploy.sh`，或 `docker compose --env-file deploy/.env.prod -f deploy/docker-compose.prod.yml up -d --build`。两条路线都是**先迁移数据库、再重启后端**——新代码依赖 `charge_info` 的新列。细节见 [`deploy/README.md`](deploy/README.md)。
+只有**单进程**一种形态：`.env` 设 `FRONTEND_DIST` 指向 `frontend/dist`，uvicorn 同时服务页面与接口，systemd 单元 `po-backend` 开机自启，HTTPS 在阿里云侧终止并转发 `127.0.0.1:8000`。发版跑 `sudo deploy/deploy.sh`。铁律是**先迁移数据库、再重启后端**。细节见 [`deploy/README.md`](deploy/README.md)。
 
 ## 架构
 

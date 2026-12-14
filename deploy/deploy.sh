@@ -1,24 +1,20 @@
 #!/usr/bin/env bash
-# 一键部署（裸机路线：nginx 托管前端静态文件 + systemd 托管后端）
+# 一键部署（单进程模式：uvicorn 同时服务页面与接口，无 nginx）
 #
-# 做的事：拉代码 → 装依赖 → 应用数据库迁移 → 构建前端 → 发布静态文件
-#         → 重启后端 → 重载 nginx → 健康检查
+# 做的事：拉代码 → 装后端依赖 → 应用迁移 → 构建前端 → 重启服务 → 健康检查
 #
 # 用法：
 #   sudo deploy/deploy.sh                 # 部署 main 分支的最新版
-#   sudo deploy/deploy.sh --ref v0.3.0    # 部署指定 tag/分支
+#   sudo deploy/deploy.sh --ref v0.6.0    # 部署指定 tag/分支（回滚也用它）
 #   sudo deploy/deploy.sh --skip-build    # 只改后端时，跳过前端构建
 #   deploy/deploy.sh --dry-run            # 只打印要做什么，不真的执行
 #
-# 路径与路径里的服务名可用环境变量覆盖：
-#   APP_DIR=/srv/poManagementSystem WEB_ROOT=/var/www/poManagementSystem \
-#   SERVICE=poManagementSystem deploy/deploy.sh
+# 路径与服务名可用环境变量覆盖：
+#   APP_DIR=/root/po-management SERVICE=po-backend deploy/deploy.sh
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/srv/poManagementSystem}"
-WEB_ROOT="${WEB_ROOT:-/var/www/poManagementSystem}"
-SERVICE="${SERVICE:-poManagementSystem}"
-NGINX_BIN="${NGINX_BIN:-nginx}"
+APP_DIR="${APP_DIR:-/root/po-management}"
+SERVICE="${SERVICE:-po-backend}"
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8000/health}"
 GIT_REF=""
 SKIP_BUILD=0
@@ -29,7 +25,7 @@ while [ $# -gt 0 ]; do
     --ref) GIT_REF="${2:-}"; shift 2 ;;
     --skip-build) SKIP_BUILD=1; shift ;;
     --dry-run) DRY_RUN=1; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
     *) echo "不认识的参数：$1" >&2; exit 2 ;;
   esac
 done
@@ -70,7 +66,7 @@ fi
 if [ "$SKIP_BUILD" = "1" ]; then
   step "跳过前端构建（--skip-build）"
 else
-  step "构建前端"
+  step "构建前端（uvicorn 托管的就是源码目录里的 dist/，无需拷贝）"
   if [ "$DRY_RUN" = "1" ]; then
     printf '   [dry-run] cd %s/frontend && npm ci && npm run build\n' "$APP_DIR"
   else
@@ -80,20 +76,8 @@ else
   fi
 fi
 
-step "发布前端静态文件"
-if [ "$DRY_RUN" = "1" ]; then
-  printf '   [dry-run] rsync -a --delete %s/frontend/dist/ %s/\n' "$APP_DIR" "$WEB_ROOT"
-else
-  mkdir -p "$WEB_ROOT"
-  run rsync -a --delete "$APP_DIR/frontend/dist/" "$WEB_ROOT/"
-fi
-
-step "重启后端"
+step "重启服务"
 run systemctl restart "$SERVICE"
-
-step "重载 nginx"
-run "$NGINX_BIN" -t
-run systemctl reload nginx
 
 step "健康检查"
 if [ "$DRY_RUN" = "1" ]; then
@@ -102,7 +86,7 @@ if [ "$DRY_RUN" = "1" ]; then
 fi
 for i in $(seq 1 30); do
   if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then
-    echo "后端已就绪：$HEALTH_URL"
+    echo "服务已就绪：$HEALTH_URL"
     exit 0
   fi
   sleep 1
